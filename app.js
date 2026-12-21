@@ -712,9 +712,15 @@
     }
   }
 
+  const isLocalServer =
+    window.location.protocol !== "file:" &&
+    (window.location.hostname === "127.0.0.1" ||
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "::1");
+
   async function triggerRefresh() {
-    if (window.location.protocol === "file:") {
-      showError("Live refresh requires running the local Python server: python server.py");
+    if (!isLocalServer) {
+      showError("Live refresh runs on the local Python server: python server.py");
       return;
     }
     els.errorBanner.hidden = true;
@@ -733,6 +739,10 @@
   }
 
   async function loadData() {
+    if (!isLocalServer) {
+      els.refreshBtn.hidden = true;
+    }
+
     if (window.location.protocol === "file:") {
       if (window.__STOCKS_DATA__) {
         hydratePayload(window.__STOCKS_DATA__);
@@ -742,9 +752,10 @@
       return;
     }
 
+    const endpoint = isLocalServer ? "/api/stocks" : "data/stocks_data.json";
     try {
-      const resp = await fetch("/api/stocks", { cache: "no-store" });
-      if (resp.status === 202) {
+      const resp = await fetch(endpoint, { cache: "no-store" });
+      if (isLocalServer && resp.status === 202) {
         const info = await resp.json();
         setRefreshingUi(true, info.refresh);
         pollRefreshStatus();
@@ -757,7 +768,7 @@
       if (window.__STOCKS_DATA__) {
         hydratePayload(window.__STOCKS_DATA__);
       } else {
-        showError(`Could not fetch stock data (${err.message}). Start the server with python server.py.`);
+        showError(`Could not fetch stock data (${err.message}).`);
       }
     }
   }

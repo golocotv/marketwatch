@@ -2,7 +2,9 @@
 
 Interactive HTML dashboard powered by a local Python + `yfinance` backend that tracks S&P 500 stocks trading below their highest **2026 YTD intraday price** (`High` since January 1, 2026).
 
-## Quick Start
+**Live GitHub Pages Demo:** https://golocotv.github.io/marketwatch/
+
+## Quick Start (Local Server with Live Refresh)
 
 ```bash
 cd stock-drawdown-dashboard
