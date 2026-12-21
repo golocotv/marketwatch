@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>S&amp;P 500 — 2026 Intraday High Drawdown Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-title-group">
+        <div class="eyebrow">S&amp;P 500 Market Monitor</div>
+        <h1>2026 Intraday High Drawdowns</h1>
+        <p class="subtitle">
+          Stocks trading below their highest intraday price (<code>High</code>) recorded since January 1, 2026.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="meta-pill" id="meta-pill" title="Latest dataset timestamp">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="meta-summary">Loading market data…</span>
+        </div>
+
+        <div class="action-buttons">
+          <button type="button" id="refresh-btn" class="btn btn-primary">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            <span id="refresh-btn-label">Refresh Data</span>
+          </button>
+
+          <button type="button" id="export-btn" class="btn btn-secondary">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Export CSV
+          </button>
+
+          <button type="button" id="theme-toggle" class="btn btn-ghost" aria-label="Switch color theme" title="Toggle light/dark theme">
+            <span id="theme-icon" aria-hidden="true">◐</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <section class="progress-banner" id="progress-banner" hidden aria-live="polite">
+      <div class="progress-banner-head">
+        <span id="progress-message">Fetching S&amp;P 500 2026 market data from Yahoo Finance…</span>
+        <span id="progress-count" class="tabular">0%</span>
+      </div>
+      <progress id="refresh-progress" max="100" value="0">0%</progress>
+    </section>
+
+    <section class="error-banner" id="error-banner" hidden role="alert">
+      <strong id="error-title">Unable to load data.</strong>
+      <span id="error-message"></span>
+    </section>
+
+    <main>
+      <section class="controls-panel" aria-label="Filter controls">
+        <div class="threshold-card">
+          <div class="threshold-header">
+            <label for="threshold-slider" class="control-label">
+              Minimum Drop from 2026 Intraday High
+            </label>
+            <div class="threshold-input-wrap">
+              <span class="threshold-prefix" aria-hidden="true">≥</span>
+              <input
+                type="number"
+                id="threshold-number"
+                min="0"
+                max="95"
+                step="0.5"
+                value="20"
+                aria-label="Minimum drawdown percentage"
+                class="threshold-number tabular"
+              >
+              <span class="threshold-suffix" aria-hidden="true">%</span>
+            </div>
+          </div>
+
+          <input
+            type="range"
+            id="threshold-slider"
+            min="0"
+            max="75"
+            step="1"
+            value="20"
+            aria-valuetext="At least 20 percent down from 2026 intraday high"
+          >
+
+          <div class="preset-group" role="group" aria-label="Drawdown percentage presets">
+            <button type="button" class="preset-btn" data-threshold="0">All (0%+)</button>
+            <button type="button" class="preset-btn" data-threshold="10">≥ 10%</button>
+            <button type="button" class="preset-btn" data-threshold="15">≥ 15%</button>
+            <button type="button" class="preset-btn is-active" data-threshold="20">≥ 20%</button>
+            <button type="button" class="preset-btn" data-threshold="30">≥ 30%</button>
+            <button type="button" class="preset-btn" data-threshold="40">≥ 40%</button>
+            <button type="button" class="preset-btn" data-threshold="50">≥ 50%</button>
+          </div>
+        </div>
+
+        <div class="filters-grid">
+          <div class="field">
+            <label for="search-input" class="control-label">Search Ticker or Company</label>
+            <div class="search-wrap">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                type="search"
+                id="search-input"
+                placeholder="Ticker, name, or industry…"
+                autocomplete="off"
+              >
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="sector-select" class="control-label">GICS Sector</label>
+            <select id="sector-select">
+              <option value="ALL">All Sectors</option>
+            </select>
+          </div>
+
+          <div class="field field-actions">
+            <button type="button" id="reset-filters-btn" class="btn btn-secondary">
+              Reset Filters
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Summary metrics">
+        <article class="kpi-card">
+          <div class="kpi-label">Matching Stocks</div>
+          <div class="kpi-value tabular" id="kpi-count">—</div>
+          <div class="kpi-sub tabular" id="kpi-count-sub">Waiting for data…</div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-label">Average Drawdown</div>
+          <div class="kpi-value tabular danger-text" id="kpi-avg-drop">—</div>
+          <div class="kpi-sub" id="kpi-avg-sub">Median: —</div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-label">Deepest Drawdown</div>
+          <div class="kpi-value tabular danger-text" id="kpi-max-drop">—</div>
+          <div class="kpi-sub" id="kpi-max-sub">—</div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-label">Most Affected Sector</div>
+          <div class="kpi-value kpi-value-sm" id="kpi-worst-sector">—</div>
+          <div class="kpi-sub" id="kpi-worst-sector-sub">—</div>
+        </article>
+      </section>
+
+      <section class="table-section">
+        <div class="table-toolbar">
+          <div class="table-heading">
+            <h2 id="table-heading-text">Filtered S&amp;P 500 Constituents</h2>
+            <span class="pill-count tabular" id="visible-count-pill">0 stocks</span>
+          </div>
+          <p class="table-hint">Click any column header to sort · Click a row to inspect its 2026 price trajectory</p>
+        </div>
+
+        <div id="table-status" class="visually-hidden" role="status" aria-live="polite"></div>
+
+        <div tabindex="0" role="region" aria-labelledby="stocks-table-caption" class="table-wrapper">
+          <table id="stocks-table">
+            <caption id="stocks-table-caption" class="visually-hidden">
+              S&amp;P 500 stocks down from their 2026 year-to-date intraday high price
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" data-type="string" data-col="symbol">
+                  <button type="button" commandfor="stocks-table" command="--sort" aria-description="Sortable">
+                    <span>Stock</span>
+                    <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" data-type="number" data-col="drop_pct" aria-sort="descending" class="num-col">
+                  <button type="button" commandfor="stocks-table" command="--sort" aria-description="Sortable">
+                    <span>Drop vs High</span>
+                    <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" data-type="number" data-col="current_price" class="num-col">
+                  <button type="button" commandfor="stocks-table" command="--sort" aria-description="Sortable">
+                    <span>Price</span>
+                    <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" data-type="number" data-col="ytd_intraday_high" class="num-col">
+                  <button type="button" commandfor="stocks-table" command="--sort" aria-description="Sortable">
+                    <span>2026 High</span>
+                    <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" data-type="number" data-col="ytd_high_date" class="num-col">
+                  <button type="button" commandfor="stocks-table" command="--sort" aria-description="Sortable">
+                    <span>Peak Date</span>
+                    <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" data-type="number" data-col="ytd_return_pct" class="num-col">
+                  <button type="button" commandfor="stocks-table" command="--sort" aria-description="Sortable">
+                    <span>2026 YTD</span>
+                    <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" data-type="string" data-col="sector">
+                  <button type="button" commandfor="stocks-table" command="--sort" aria-description="Sortable">
+                    <span>Sector</span>
+                    <span class="sort-indicator" aria-hidden="true"></span>
+                  </button>
+                </th>
+                <th scope="col" class="spark-col">
+                  2026 Trend
+                </th>
+              </tr>
+            </thead>
+            <tbody id="stocks-tbody"></tbody>
+          </table>
+
+          <div class="empty-state" id="empty-state" hidden>
+            <p class="empty-title" id="empty-title">No stocks match your current filters.</p>
+            <p class="empty-desc">Try lowering the minimum drawdown threshold or clearing the search/sector filter.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="stock-dialog" class="stock-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-content">
+      <div class="dialog-header">
+        <div>
+          <div class="dialog-ticker-row">
+            <span class="dialog-ticker" id="dialog-ticker">AAPL</span>
+            <span class="sector-chip" id="dialog-sector">Technology</span>
+          </div>
+          <h3 id="dialog-title" class="dialog-name">Company Name</h3>
+          <p class="dialog-sub" id="dialog-sub-industry"></p>
+        </div>
+        <button type="button" id="dialog-close" class="btn btn-ghost dialog-close-btn" aria-label="Close stock details">
+          ✕
+        </button>
+      </div>
+
+      <div class="dialog-stats-grid" id="dialog-stats"></div>
+
+      <div class="dialog-chart-box">
+        <div class="dialog-chart-header">
+          <span>2026 Price Trajectory vs. Intraday High</span>
+          <span class="chart-legend">
+            <span class="legend-item"><span class="legend-swatch swatch-peak"></span> 2026 Intraday High</span>
+            <span class="legend-item"><span class="legend-swatch swatch-close"></span> Daily Close</span>
+          </span>
+        </div>
+        <div id="dialog-chart-container" class="dialog-chart-container"></div>
+      </div>
+
+      <div class="dialog-footer">
+        <span class="dialog-asof" id="dialog-asof"></span>
+        <a id="dialog-yahoo-link" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
+          View on Yahoo Finance ↗
+        </a>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="data/stocks_data.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
